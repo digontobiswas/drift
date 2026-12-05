@@ -27,11 +27,12 @@ from typing import Any, Dict, List, Optional, Sequence
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 GMO_CLASS_NAMES = ["free", "GSO", "GMO"]
-RESOLUTIONS = ("full", "latent_train", "latent_any")
+RESOLUTIONS = ("full", "latent_train", "latent_any", "oracle_full")
 RESOLUTION_LABEL = {
     "full": "full res. (official)",
     "latent_train": "latent vs training target",
     "latent_any": "latent vs any-occupied",
+    "oracle_full": "perfect latent, full res. (ceiling)",
 }
 
 
@@ -61,7 +62,7 @@ def per_frame_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     rows = []
     for cfg, d in all_data.items():
         names = class_names(d)
-        for res in RESOLUTIONS:
+        for res in (r for r in RESOLUTIONS if r in d["iou"]):  # older JSONs lack oracle_full
             block = d["iou"][res]
             for t, h in enumerate(d["horizons_s"]):
                 for c, v in enumerate(block["per_frame_per_class"][t]):
@@ -77,7 +78,7 @@ def resolution_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]
     rows = []
     for cfg, d in all_data.items():
         names = class_names(d)
-        for res in RESOLUTIONS:
+        for res in (r for r in RESOLUTIONS if r in d["iou"]):  # older JSONs lack oracle_full
             block = d["iou"][res]
             for bucket, key, miou in (("present", "present_per_class", "present_miou"),
                                       ("future_pooled", "future_pooled_per_class", "future_pooled_miou")):
@@ -119,6 +120,21 @@ def scoring_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
             row[f"classwise_ece_{names[c]}"] = v
         row["classwise_ece_mean_occupied"] = s["classwise_ece_mean_occupied"]
         rows.append(row)
+    return rows
+
+
+def outcome_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    rows = []
+    for cfg, d in all_data.items():
+        som = d.get("score_mean_by_outcome")
+        if not som:
+            continue
+        for i, outcome in enumerate(som["outcomes"]):
+            row: Dict[str, Any] = {"config": cfg, "outcome": outcome, "n_voxels": som["count"][i]}
+            for score in ("log_var", "entropy", "one_minus_maxprob"):
+                if score in som:
+                    row[f"mean_{score}"] = som[score][i]
+            rows.append(row)
     return rows
 
 
@@ -178,15 +194,16 @@ def make_figures(all_data: Dict[str, Dict[str, Any]], out_dir: Path) -> List[Pat
     # 2. Resolution test for the first config (the full model when present).
     d = all_data[order[0]]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.8), sharey=True)
-    top = max(100 * d["iou"][res][key][c] for res in RESOLUTIONS
+    present_res = [r for r in RESOLUTIONS if r in d["iou"]]
+    top = max(100 * d["iou"][res][key][c] for res in present_res
               for key in ("present_per_class", "future_pooled_per_class") for c in occ_classes)
     axes[0].set_ylim(0, max(top, 1e-3) * 1.2)  # room for the value labels under the title
     for ax, (bucket, key) in zip(axes, (("present (+0.5 s)", "present_per_class"),
                                         ("future pooled", "future_pooled_per_class"))):
-        width = 0.8 / len(RESOLUTIONS)
-        for k, res in enumerate(RESOLUTIONS):
+        width = 0.8 / len(present_res)
+        for k, res in enumerate(present_res):
             vals = [100 * d["iou"][res][key][c] for c in occ_classes]
-            xs = [i + (k - (len(RESOLUTIONS) - 1) / 2) * width for i in range(len(occ_classes))]
+            xs = [i + (k - (len(present_res) - 1) / 2) * width for i in range(len(occ_classes))]
             bars = ax.bar(xs, vals, width=width, color=pr.PALETTE[k], label=RESOLUTION_LABEL[res])
             for b, v in zip(bars, vals):
                 ax.text(b.get_x() + b.get_width() / 2, v + 0.8, f"{v:.1f}", ha="center", fontsize=7, color=pr.INK)
@@ -248,6 +265,7 @@ def main(argv: Optional[list] = None) -> int:
         "analysis_label_crosstab.csv": crosstab_rows(all_data),
         "analysis_scoring.csv": scoring_rows(all_data),
         "analysis_uncertainty.csv": uncertainty_rows(all_data),
+        "analysis_score_by_outcome.csv": outcome_rows(all_data),
     }
     for name, rows in tables.items():
         write_csv(out / name, rows)

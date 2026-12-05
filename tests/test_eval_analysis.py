@@ -81,6 +81,11 @@ def test_perfect_latent_prediction_scores_one_on_training_target(tools):
     # A solid object survives the upsample apart from trilinear blur at its boundary.
     assert r["iou"]["full"]["present_per_class"][2] > 0.85
     assert "log_var" not in r["uncertainty"]
+    # The ceiling is exactly what a perfect latent prediction scores at full resolution.
+    assert r["iou"]["oracle_full"]["present_per_class"] == pytest.approx(r["iou"]["full"]["present_per_class"])
+    som = r["score_mean_by_outcome"]
+    assert sum(som["count"]) == int((target < C).sum())
+    assert som["count"][2:] == [0, 0, 0]                     # no mistakes at all
     ct = torch.tensor(r["label_crosstab"]["counts"])
     assert int(ct.sum()) == gt.numel()
     assert int(ct[1, 1]) == T                               # the static point kept its label
@@ -93,10 +98,11 @@ def test_cli_smoke_writes_json(tools, tmp_path):
              "--log-interval", "0", "--json-out", str(out)])
     data = json.loads(out.read_text())
     assert data["num_batches"] == 2
-    assert set(data["iou"]) == {"full", "latent_train", "latent_any"}
     assert len(data["iou"]["full"]["per_frame_miou"]) == get_config("tiny").model.T_o
     assert data["scoring"]["n_valid"] > 0
     assert "log_var" in data["uncertainty"]
+    assert set(data["iou"]) >= {"full", "latent_train", "latent_any", "oracle_full"}
+    assert "log_var" in data["score_mean_by_outcome"]
 
 
 def test_csv_export_reads_analysis_json(tools, tmp_path):
@@ -105,7 +111,7 @@ def test_csv_export_reads_analysis_json(tools, tmp_path):
              "--log-interval", "0", "--json-out", str(tmp_path / "analysis_cam4docc_gmo.json")])
     to_csv = _load("analysis_to_csv")
     assert to_csv.main(["--results-dir", str(tmp_path), "--no-figures"]) == 0
-    for name in ("per_frame_iou", "resolution", "label_crosstab", "scoring", "uncertainty"):
+    for name in ("per_frame_iou", "resolution", "label_crosstab", "scoring", "uncertainty", "score_by_outcome"):
         text = (tmp_path / "csv" / f"analysis_{name}.csv").read_text().splitlines()
         assert len(text) > 1, name
     assert to_csv.main(["--results-dir", str(tmp_path / "empty")]) == 1
