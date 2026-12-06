@@ -105,6 +105,10 @@ class ObjectMotionMetric:
         self._step_err_zero = z()
         self._step_count = z()
         self._n_full = {g: 0 for g in GROUPS}
+        # Per-object records of every full track, for paired statistics between two models
+        # (tools/motion_bootstrap.py). Samples are numbered in the order update() sees them.
+        self._records: List[tuple] = []
+        self._next_sample = 0
 
     # ------------------------------------------------------------------ accumulation
     @torch.no_grad()
@@ -137,7 +141,8 @@ class ObjectMotionMetric:
         for b in range(B):
             steps = self._object_steps(flow_pred[b].float(), gt_flow[b].float(), inst[b])
             speeds = self._object_speeds(gt_boxes[b]) if gt_boxes is not None else {}
-            self._accumulate(steps, speeds)
+            self._accumulate(steps, speeds, sample_index=self._next_sample)
+            self._next_sample += 1
 
     def _object_steps(self, fp: Tensor, fg: Tensor, inst: Tensor) -> Dict[int, Dict[int, tuple]]:
         """Per object, per step ``t >= 1``: (predicted, true) displacement in metres."""
@@ -177,7 +182,8 @@ class ObjectMotionMetric:
             return ["all"]
         return ["all", "moving" if speeds[k] > self.moving_speed else "static"]
 
-    def _accumulate(self, steps: Dict[int, Dict[int, tuple]], speeds: Dict[int, float]) -> None:
+    def _accumulate(self, steps: Dict[int, Dict[int, tuple]], speeds: Dict[int, float],
+                    sample_index: int = -1) -> None:
         for k, per_t in steps.items():
             groups = self._groups_for(k, speeds)
             for t, (dp, dt_) in per_t.items():
@@ -201,6 +207,28 @@ class ObjectMotionMetric:
                 self._disp_err[g] += torch.tensor(errs, dtype=torch.float64)
                 self._disp_err_zero[g] += torch.tensor(errs0, dtype=torch.float64)
                 self._n_full[g] += 1
+            moving = -1 if k not in speeds else int(speeds[k] > self.moving_speed)
+            self._records.append((sample_index, int(k), moving, errs))
+
+    def object_records(self) -> Dict[str, Any]:
+        """Every full track seen so far, as numpy arrays ready for ``np.savez``.
+
+        Returns:
+            ``sample_index`` and ``track_id`` (identify the object; the same pair refers to the
+            same ground-truth object in any model's run over the same split), ``moving``
+            (1 moving, 0 static, -1 unknown) and ``disp_err`` ``(N, T_o-1)`` displacement error
+            in metres at each horizon.
+        """
+        import numpy as np
+
+        n, h = len(self._records), self.T - 1
+        return {
+            "sample_index": np.array([r[0] for r in self._records], dtype=np.int64).reshape(n),
+            "track_id": np.array([r[1] for r in self._records], dtype=np.int64).reshape(n),
+            "moving": np.array([r[2] for r in self._records], dtype=np.int8).reshape(n),
+            "disp_err": np.array([r[3] for r in self._records], dtype=np.float64).reshape(n, h),
+            "horizons_s": np.array([self.frame_dt * (t + 1) for t in range(1, self.T)]),
+        }
 
     # ----------------------------------------------------------------------- results
     def compute(self) -> Dict[str, Any]:

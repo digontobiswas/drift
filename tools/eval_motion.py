@@ -72,6 +72,8 @@ def parse_args(argv: Optional[list] = None) -> argparse.Namespace:
     p.add_argument("--frame-dt", type=float, default=0.5, help="Seconds between output frames.")
     p.add_argument("--log-interval", type=int, default=50)
     p.add_argument("--json-out", type=str, default=None)
+    p.add_argument("--objects-out", type=str, default=None,
+                   help="Optional .npz of per-object errors, for tools/motion_bootstrap.py.")
     return p.parse_args(argv)
 
 
@@ -152,6 +154,13 @@ def main(argv: Optional[list] = None) -> None:
         with open(path, "w") as f:
             json.dump(results, f, indent=2)
         print(f"[motion] wrote {path}")
+    if args.objects_out:
+        import numpy as np
+
+        path = Path(args.objects_out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **metric.object_records())
+        print(f"[motion] wrote per-object errors to {path}")
 
 
 if __name__ == "__main__":

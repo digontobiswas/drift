@@ -23,6 +23,8 @@
 #
 # Then:
 #     python tools/analysis_to_csv.py --results-dir $DRIFT_RESULTS_DIR
+#     python tools/motion_bootstrap.py --results-dir $DRIFT_RESULTS_DIR \
+#         --a cam4docc_gmo --b no_instance_path
 
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
@@ -46,6 +48,7 @@ python tools/eval_motion.py \
     --batch-size "${BATCH_SIZE:-1}" \
     --num-workers "${SLURM_CPUS_PER_TASK:-4}" \
     --device cuda \
-    --json-out "$DRIFT_RESULTS_DIR/motion_${CONFIG}.json"
+    --json-out "$DRIFT_RESULTS_DIR/motion_${CONFIG}.json" \
+    --objects-out "$DRIFT_RESULTS_DIR/motion_${CONFIG}_objects.npz"
 
 echo "[motion] wrote $DRIFT_RESULTS_DIR/motion_${CONFIG}.json"
