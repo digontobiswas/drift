@@ -24,7 +24,7 @@ the two in one column.
 
 ## Caveats that belong in the paper, not just here
 
-Published rows are transcribed from the cited papers, not re-run here. DRIFT rows are measured by tools/eval.py on this cluster. Cam4DOcc's IoU_c is occupancy estimation at t=0 (a frame the model observed); DRIFT has no present-frame slot, so its IoU_c column is a forecast at t=+0.5s -- a strictly harder quantity. The IoU_f columns are comparable in kind (mean over future frames to +2.0s). All values are percentages.
+Published rows are transcribed from the cited papers, not re-run here. DRIFT rows are measured by tools/eval.py on this cluster. Cam4DOcc's IoU_c is occupancy estimation at t=0, and so is DRIFT's (its output frame 0 is the present keyframe). Published IoU_f pools future frames to +2.0 s; DRIFT's pools to +2.5 s, one frame further, so that column is conservative for DRIFT. All values are percentages.
 
 **Check `ckpt_epoch` / `ckpt_step` before comparing any two rows of `summary.csv`.** Rows are
 only an ablation table when they share a training budget. A model trained three epochs beside
