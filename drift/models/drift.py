@@ -51,29 +51,20 @@ call site below with a ``SEAM #n`` comment; summarized here:
    informal "CVQG -> CMF -> fused" ordering while making the channel
    requirement explicit rather than silently reusing one module's internal
    projections for the other.
-5. **T_o indexing convention.** The already-implemented, independently
-   verified data and model modules (``drift/data/ego_motion.py``'s
-   ``compose_future_transforms``, ``drift/data/cam4docc_dataset.py``'s GT
-   rasterization, ``StaticForecastPath``, ``MotionForecaster``) all agree,
-   consistently, that **every** ``T_o`` index is a genuine future frame:
-   index ``k`` is the state ``(k+1) * 0.5s`` after the present frame. There
-   is no "present-frame reconstruction" slot anywhere in the verified data
-   contract (no present-time occupancy/flow/box ground truth is ever
-   produced). ``drift/metrics/iou.py`` is written to *support* a present
-   slot (a configurable ``present_index``, default 0) but does not require
-   one to exist physically — it just labels whichever index is passed as
-   "present" for bucketing purposes. This module therefore does **not**
-   reshuffle or prepend anything: model output index ``k`` is used directly
-   against ``batch['gt_occ'][:, k]`` / ``batch['gt_flow'][:, k]`` /
-   ``batch['gt_boxes'][b][k]`` with no shift, and evaluation code calls
-   ``OccupancyIoUMetric(..., present_index=0)`` with the documented
-   understanding that "IoU_c" here reports the *nearest*-horizon (t=+0.5s)
-   quality rather than a literal same-timestamp reconstruction (see
-   ``tools/eval.py`` and the README's known-issues section). Changing this
-   would require rewriting the (verified, internally self-consistent) data
-   and forecasting modules for no numerical benefit — the two conventions
-   are a strict relabeling of the same indices. ``tests/test_shapes.py``
-   asserts this convention explicitly.
+5. **T_o indexing convention.** The model uses output index ``k`` directly against
+   ``batch['gt_occ'][:, k]`` / ``batch['gt_flow'][:, k]`` / ``batch['gt_boxes'][b][k]``
+   with no shift. *Which time* index ``k`` denotes is set by the data, and the two datasets
+   differ: ``SyntheticOccDataset`` places frame ``k`` at ``(k+1) * 0.5s``, while the real
+   nuScenes ground truth from ``tools/prepare_nuscenes.py`` places frame 0 at the **present**
+   keyframe and frame ``k`` at ``k * 0.5s`` (verified on the val data; see
+   ``drift/utils/horizons.py``). On real data ``IoU_c`` is therefore present-frame
+   estimation, as in Cam4DOcc, and ``T_o = 6`` covers now ... +2.5 s.
+
+   Known limitation that follows: ``future_ego[:, k]`` from ``compose_future_transforms`` is
+   the transform present -> present+k+1, written for the synthetic convention, so on real data
+   the ego-motion conditioning of output frame ``k`` is one keyframe ahead of its ground truth.
+   The model was trained with this pairing and can learn to absorb it, but it is not the
+   intended geometry; correcting it changes the model's inputs and needs retraining.
 """
 
 from __future__ import annotations

@@ -21,17 +21,12 @@ and all three are encoded below rather than left to whoever builds the table:
    **inflated GMO** setting. Comparing a DRIFT GMO number against the fine-grained column, or
    vice versa, is comparing two different benchmarks.
 
-3. **``IoU_c`` is not the same quantity in both papers.** Cam4DOcc defines ``IoU_c`` as
-   occupancy estimation at the *current* moment, t=0 -- a reconstruction of a frame the model
-   has already observed. DRIFT's data/model contract has no present-frame slot at all: every
-   one of its ``T_o`` outputs is a genuine future frame, and ``present_index=0`` merely labels
-   the nearest one, t=+0.5s (see ``tools/eval.py``'s module docstring and README Known
-   Limitations). So DRIFT's ``IoU_c`` is a forecast and Cam4DOcc's is a reconstruction. The
-   forecast is the harder task, which means this comparison is *conservative* for DRIFT -- but
-   it is still not apples-to-apples, and every table built from this file carries the caveat.
-
-``IoU_f`` is the safer of the two columns: both papers mean "averaged over the future frames
-out to +2.0s", and DRIFT's ``cam4docc_2s``/``cam4docc_gmo`` presets are built to that horizon.
+3. **``IoU_c`` is the same quantity in both papers; ``IoU_f`` is not quite.** On the real
+   data DRIFT's output frame 0 is the present keyframe (verified -- see
+   ``drift/utils/horizons.py``), so its ``IoU_c`` is present-frame estimation exactly as
+   Cam4DOcc defines it. Its ``IoU_f`` pools the future frames +0.5 ... +2.5 s (``T_o = 6``),
+   one frame further than the published +2.0 s, which makes that column slightly
+   *conservative* for DRIFT. Every table built from this file carries the caveat.
 
 Sources
 -------
@@ -174,9 +169,9 @@ MODEL_COMPLEXITY: List[dict] = [
 COMPARISON_CAVEAT = (
     "Published rows are transcribed from the cited papers, not re-run here. DRIFT rows are "
     "measured by tools/eval.py on this cluster. Cam4DOcc's IoU_c is occupancy estimation at "
-    "t=0 (a frame the model observed); DRIFT has no present-frame slot, so its IoU_c column is "
-    "a forecast at t=+0.5s -- a strictly harder quantity. The IoU_f columns are comparable in "
-    "kind (mean over future frames to +2.0s). All values are percentages."
+    "t=0, and so is DRIFT's (its output frame 0 is the present keyframe). Published IoU_f pools "
+    "future frames to +2.0 s; DRIFT's pools to +2.5 s, one frame further, so that column is "
+    "conservative for DRIFT. All values are percentages."
 )
 
 

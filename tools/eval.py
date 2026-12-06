@@ -11,12 +11,10 @@ smoke test) and runs it over one dataset split, reporting:
 - Flow EPE / angular error / magnitude error in metres (``drift.metrics.flow_epe``).
 - Expected Calibration Error (``drift.metrics.calibration``), pooled across the whole split.
 
-**On "IoU_c".** Per ``drift/models/drift.py``'s SEAM #5 docstring, DRIFT's data/model
-contract has *no* present-frame reconstruction slot: every one of the ``T_o`` output
-indices is a genuine future frame (index ``k`` = ``(k+1) * 0.5s`` after the present).
-``OccupancyIoUMetric``'s ``present_index`` (default ``0``, matched here) therefore just
-labels the *nearest*-horizon (``t=+0.5s``) frame as "present" for bucketing purposes -- it
-is not a literal same-timestamp reconstruction. See the README's Known Limitations section.
+**On "IoU_c".** On the real (nuScenes) data, output frame 0 *is* the present keyframe
+(``drift/utils/horizons.py`` documents how this was verified), so ``present_index=0`` makes
+``IoU_c`` present-frame estimation, as in Cam4DOcc, and output frame ``k`` is ``0.5 * k`` s
+ahead. Cumulative bucket ``k`` pools future frames 1..k, i.e. up to ``+0.5 * k`` s.
 
 Examples:
     CPU smoke test on synthetic data with a random-init model (no checkpoint needed)::
@@ -54,6 +52,7 @@ from drift.metrics.calibration import expected_calibration_error
 from drift.metrics.flow_epe import FlowEPEMetric
 from drift.metrics.iou import OccupancyIoUMetric
 from drift.models.drift import DRIFT
+from drift.utils.horizons import frame_time_s
 from drift.utils.seed import seed_everything
 
 # Approximate nuScenes-occupancy / Cam4DOcc 17-class semantic vocabulary (class 0 = free).
@@ -410,7 +409,7 @@ def format_report(results: Dict[str, Any], cfg: DriftConfig, checkpoint_desc: st
     lines.append("-" * W)
     lines.append(f"{'horizon':<12}{'IoU':>10}")
     for k, v in enumerate(iou["per_horizon_IoU"], start=1):
-        horizon_s = 0.5 * (k + 1)  # +1 since bucket k excludes the present_index slot itself
+        horizon_s = frame_time_s(k)  # bucket k pools future frames 1..k; frame 0 is the present
         lines.append(f"{'+' + f'{horizon_s:.1f}s':<12}{v:>10.4f}")
 
     lines.append("")

@@ -3,7 +3,7 @@
 
 Runs the model over the val split and scores the dense flow head per object with
 ``drift.metrics.motion.ObjectMotionMetric``: per-object step displacement, chained into a
-trajectory from the first output frame (+0.5 s) to +3.0 s, reported as ADE / FDE, per-horizon
+trajectory from the present frame (t=0) to +2.5 s, reported as ADE / FDE, per-horizon
 displacement error and per-step error, for all objects and split into moving / static, next to
 a zero-motion baseline. Object masks are the ground-truth ones (see the metric's docstring).
 

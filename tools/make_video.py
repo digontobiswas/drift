@@ -9,7 +9,7 @@ a slideshow that looks like a tracking failure.
 A video has to be built from frames that genuinely belong in sequence, and there are two
 sequences worth watching:
 
-    --mode rollout    one sample, animated across the forecast horizons (+0.5s ... +3.0s).
+    --mode rollout    one sample, animated across the output frames (now, +0.5s ... +2.5s).
                       This is the 4D claim itself: the model is asked about a future it has
                       not seen, and the animation shows how the prediction holds up as the
                       horizon stretches. Ground truth and forecast run side by side, with the
@@ -65,6 +65,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 import torch
+
+from drift.utils.horizons import frame_label  # noqa: E402
 
 try:
     import matplotlib
@@ -256,7 +258,7 @@ def render_rollout_frame(
     # from one horizon to the next (see _frame_to_image).
     fig.legend(handles, labels, loc="lower center", ncol=min(len(labels), 5), frameon=False,
                fontsize=7.5, bbox_to_anchor=(0.5, 0.0))
-    fig.suptitle(f"{title}    horizon +{horizon_step_s * (t + 1):.1f}s", fontsize=11, color=INK)
+    fig.suptitle(f"{title}    horizon {frame_label(t, horizon_step_s)}", fontsize=11, color=INK)
     fig.subplots_adjust(left=0.02, right=0.98, top=0.84, bottom=0.13, wspace=0.05)
     return fig
 
@@ -295,7 +297,7 @@ def render_rollout_figure(
         _show_bev(axes[0][t], gt_bev, cmap, vmin=0, vmax=num_classes - 1)
         _show_bev(axes[1][t], pred_bev, cmap, vmin=0, vmax=num_classes - 1)
         _show_bev(axes[2][t], disagreement_map(gt_bev, pred_bev), disagree_cmap, vmin=0, vmax=3)
-        axes[0][t].set_title(f"+{horizon_step_s * (t + 1):.1f}s", fontsize=9, color=INK, pad=4)
+        axes[0][t].set_title(frame_label(t, horizon_step_s), fontsize=9, color=INK, pad=4)
 
     for row, label in enumerate(["ground truth", "DRIFT forecast", "disagreement"]):
         axes[row][0].set_ylabel(label, fontsize=9, color=INK)
@@ -330,7 +332,7 @@ def render_temporal_frame(
     _show_bev(axes[1], gt_bev, cmap, vmin=0, vmax=num_classes - 1)
     _show_bev(axes[2], pred_bev, cmap, vmin=0, vmax=num_classes - 1)
     axes[1].set_title("ground truth", fontsize=9, color=INK, pad=4)
-    axes[2].set_title(f"DRIFT forecast (+{horizon_step_s * (horizon + 1):.1f}s)",
+    axes[2].set_title(f"DRIFT forecast ({frame_label(horizon, horizon_step_s)})",
                       fontsize=9, color=INK, pad=4)
 
     # Occupancy classes only: this layout draws no disagreement panel, and a legend entry for

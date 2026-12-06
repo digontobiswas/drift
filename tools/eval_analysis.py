@@ -6,7 +6,7 @@ explain them, without any further training:
 
 1. **Per-horizon IoU, frame by frame.** ``eval.py``'s horizon buckets are cumulative (bucket
    ``k`` pools every frame up to ``k``) and class-averaged. Here each output frame
-   (+0.5 s ... +3.0 s) gets its own confusion matrix, so GSO, GMO and mIoU can be read at
+   (now, +0.5 s ... +2.5 s; frame 0 is the present keyframe) gets its own confusion matrix, so GSO, GMO and mIoU can be read at
    every horizon separately.
 2. **GSO resolution test.** The same predictions are scored three ways:
    ``full`` -- logits upsampled to 512x512x40, the official protocol (frame 0 reproduces
@@ -65,6 +65,7 @@ from drift.metrics.resolution import block_label_crosstab, pool_any_occupied
 from drift.metrics.scoring import ProperScoringAccumulator
 from drift.metrics.uncertainty_quality import ErrorDetectionHistogram
 from drift.models.drift import DRIFT
+from drift.utils.horizons import frame_time_s
 from drift.utils.seed import seed_everything
 
 
@@ -216,7 +217,7 @@ class AnalysisAccumulator:
 
     def compute(self) -> Dict[str, Any]:
         """Assemble the JSON-ready results dict."""
-        out: Dict[str, Any] = {"horizons_s": [0.5 * (t + 1) for t in range(self.T)], "iou": {}}
+        out: Dict[str, Any] = {"horizons_s": [frame_time_s(t) for t in range(self.T)], "iou": {}}
         for r in RESOLUTIONS:
             frames = [cm_to_ious(h) for h in self.hists[r]]
             future = cm_to_ious(torch.stack(self.hists[r][1:]).sum(0)) if self.T > 1 else frames[0]

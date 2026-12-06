@@ -14,12 +14,12 @@ centres::
     mean_v f_v = c_k(t-1) - mean_v p_v = c_k(t-1) - c_k(t)
 
 so the object's step displacement is ``d_k(t) = -mean_v f_v``. Averaging the *predicted* flow
-over the same voxels gives the predicted step ``d^_k(t)``. Chaining the steps from the first
-output frame (+0.5 s, where the ground truth has no previous centroid) gives a predicted and a
+over the same voxels gives the predicted step ``d^_k(t)``. Chaining the steps from output
+frame 0 (the present keyframe, where the ground truth has no previous centroid) gives a predicted and a
 true trajectory, from which:
 
-- **ADE**: mean over horizons +1.0 ... +3.0 s of ``||c^_k(t) - c_k(t)||``,
-- **FDE**: the same at the last horizon (+3.0 s),
+- **ADE**: mean over horizons +0.5 ... +2.5 s of ``||c^_k(t) - c_k(t)||``,
+- **FDE**: the same at the last horizon (+2.5 s),
 - **per-horizon displacement error**, and the **per-step error** ``||d^_k(t) - d_k(t)||`` for
   every (object, step) pair, including tracks that are not visible at every horizon.
 
@@ -227,7 +227,7 @@ class ObjectMotionMetric:
             "track_id": np.array([r[1] for r in self._records], dtype=np.int64).reshape(n),
             "moving": np.array([r[2] for r in self._records], dtype=np.int8).reshape(n),
             "disp_err": np.array([r[3] for r in self._records], dtype=np.float64).reshape(n, h),
-            "horizons_s": np.array([self.frame_dt * (t + 1) for t in range(1, self.T)]),
+            "horizons_s": np.array([self.frame_dt * t for t in range(1, self.T)]),
         }
 
     # ----------------------------------------------------------------------- results
@@ -241,7 +241,7 @@ class ObjectMotionMetric:
             ``n_object_steps``, ``step_error`` (pooled over steps), ``step_error_zero_motion``
             and ``step_error_per_step``. Distances in metres; ``None`` where nothing was seen.
         """
-        horizons = [self.frame_dt * (t + 1) for t in range(1, self.T)]
+        horizons = [self.frame_dt * t for t in range(1, self.T)]  # frame 0 is the present
         groups: Dict[str, Any] = {}
         for g in GROUPS:
             n = self._n_full[g]

@@ -29,6 +29,15 @@ from typing import Any, Dict, List, Optional, Sequence
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 GMO_CLASS_NAMES = ["free", "GSO", "GMO"]
+
+
+def frame_times(n: int) -> List[float]:
+    """Seconds of output frames 0..n-1. Recomputed here rather than read from the JSON, so
+    results written before the horizon labels were corrected (frame 0 = present keyframe, see
+    drift/utils/horizons.py) are exported with the right times without re-running anything."""
+    from drift.utils.horizons import frame_time_s
+
+    return [frame_time_s(t) for t in range(n)]
 RESOLUTIONS = ("full", "latent_train", "latent_any", "oracle_full")
 RESOLUTION_LABEL = {
     "full": "full res. (official)",
@@ -66,7 +75,7 @@ def per_frame_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
         names = class_names(d)
         for res in (r for r in RESOLUTIONS if r in d["iou"]):  # older JSONs lack oracle_full
             block = d["iou"][res]
-            for t, h in enumerate(d["horizons_s"]):
+            for t, h in enumerate(frame_times(len(block["per_frame_miou"]))):
                 for c, v in enumerate(block["per_frame_per_class"][t]):
                     rows.append({"config": cfg, "resolution": res, "horizon_s": h,
                                  "class_index": c, "class_name": names[c], "iou": v})
@@ -157,7 +166,7 @@ def motion_rows(motion: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
     for cfg, d in motion.items():
         m = d["motion"]
         for group, g in m["groups"].items():
-            for i, h in enumerate(m["horizons_s"]):
+            for i, h in enumerate(frame_times(len(m["horizons_s"]) + 1)[1:]):
                 rows.append({
                     "config": cfg, "group": group, "horizon_s": h,
                     "n_objects_full_track": g["n_objects_full_track"],
@@ -186,14 +195,15 @@ def make_motion_figure(motion: Dict[str, Dict[str, Any]], out_dir: Path) -> List
             g = m["groups"][group]
             if not g["n_objects_full_track"]:
                 continue
-            ax.plot(m["horizons_s"], g["displacement_error_per_horizon"], marker="o", ms=3, lw=1.4,
+            steps_s = frame_times(len(m["horizons_s"]) + 1)[1:]
+            ax.plot(steps_s, g["displacement_error_per_horizon"], marker="o", ms=3, lw=1.4,
                     color=pr._colour_for(cfg), label=pr._label_for(cfg))
             if not zero_drawn:
-                ax.plot(m["horizons_s"], g["displacement_error_per_horizon_zero_motion"], ls="--",
+                ax.plot(steps_s, g["displacement_error_per_horizon_zero_motion"], ls="--",
                         color=pr.INK_MUTED, lw=1.0, label="zero motion")
                 zero_drawn = True
         ax.set_title(f"{group} objects: displacement error")
-        ax.set_xlabel("forecast horizon (s)")
+        ax.set_xlabel("time after present (s)")
         ax.set_ylabel("error (m)")
         ax.grid(True, axis="y")
     axes[0].legend(fontsize=7)
@@ -235,9 +245,9 @@ def make_figures(all_data: Dict[str, Dict[str, Any]], out_dir: Path) -> List[Pat
         for cfg in order:
             d = all_data[cfg]
             ys = [100 * f[c] for f in d["iou"]["full"]["per_frame_per_class"]]
-            ax.plot(d["horizons_s"], ys, marker="o", ms=3, lw=1.4, color=pr._colour_for(cfg), label=pr._label_for(cfg))
+            ax.plot(frame_times(len(ys)), ys, marker="o", ms=3, lw=1.4, color=pr._colour_for(cfg), label=pr._label_for(cfg))
         ax.set_title(f"{names[c]} IoU per horizon (each frame on its own)")
-        ax.set_xlabel("forecast horizon (s)")
+        ax.set_xlabel("time after present (s)")
         ax.set_ylabel("IoU (%)")
         ax.grid(True, axis="y")
     axes[0][-1].legend(loc="upper right", ncol=1)
@@ -251,7 +261,7 @@ def make_figures(all_data: Dict[str, Dict[str, Any]], out_dir: Path) -> List[Pat
     top = max(100 * d["iou"][res][key][c] for res in present_res
               for key in ("present_per_class", "future_pooled_per_class") for c in occ_classes)
     axes[0].set_ylim(0, max(top, 1e-3) * 1.2)  # room for the value labels under the title
-    for ax, (bucket, key) in zip(axes, (("present (+0.5 s)", "present_per_class"),
+    for ax, (bucket, key) in zip(axes, (("present frame (t=0)", "present_per_class"),
                                         ("future pooled", "future_pooled_per_class"))):
         width = 0.8 / len(present_res)
         for k, res in enumerate(present_res):

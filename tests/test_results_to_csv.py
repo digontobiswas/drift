@@ -113,7 +113,7 @@ class TestLongFormatTables:
         used a different formula the same curve would appear at two different x-axes in the
         report and in the paper figure."""
         rows = build_per_horizon_rows(_eval_json(tmp_path), CONFIGS)
-        assert [r["horizon_s"] for r in rows] == [1.0, 1.5, 2.0, 2.5, 3.0]
+        assert [r["horizon_s"] for r in rows] == [0.5, 1.0, 1.5, 2.0, 2.5]  # frame 0 = present
         assert rows[0]["iou_cumulative"] == 0.21
 
     def test_calibration_gap_is_accuracy_minus_confidence(self, tmp_path) -> None:

@@ -164,7 +164,7 @@ def plot_ablation(csv_dir: Path, out_dir: Path) -> Optional[List[Path]]:
     width = 0.38
 
     for offset, (key, label, alpha) in enumerate([
-        ("IoU_c", "IoU$_c$ (nearest horizon)", 1.0),
+        ("IoU_c", "IoU$_c$ (present frame)", 1.0),
         ("IoU_f", "IoU$_f$ (future pooled)", 0.55),
     ]):
         values = [_f(by_config[c], key) for c in configs]

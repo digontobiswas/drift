@@ -107,12 +107,13 @@ def _write(path: Path, fieldnames: Sequence[str], rows: Iterable[Dict[str, Any]]
 def _horizon_seconds(bucket_index_1based: int) -> float:
     """Seconds into the future for cumulative per-horizon bucket ``k``.
 
-    Mirrors ``tools/eval.py``'s ``format_report`` exactly (``0.5 * (k + 1)``, k starting at 1):
-    bucket k excludes the present_index slot itself, so the first bucket is already +1.0s. The
-    formula is duplicated rather than re-derived so the CSV and the printed report can never
-    disagree about what a column means.
+    Bucket k pools future frames 1..k, and output frame 0 is the present keyframe, so bucket k
+    reaches ``+0.5 * k`` s (``drift/utils/horizons.py``). Shared with ``tools/eval.py`` so the CSV
+    and the printed report can never disagree about what a column means.
     """
-    return 0.5 * (bucket_index_1based + 1)
+    from drift.utils.horizons import frame_time_s
+
+    return frame_time_s(bucket_index_1based)
 
 
 def _discovered_configs(rdir: Path) -> List[tuple]:
@@ -409,8 +410,8 @@ def build_baseline_comparison_rows(
             "measured_here": True,
             "needs_verification": False,
             "source": data.get("checkpoint", "tools/eval.py on this cluster"),
-            "note": (desc + "; " if desc else "") + "IoU_c here is a +0.5s forecast, not a t=0 "
-                    "reconstruction -- see README_CSV.md.",
+            "note": (desc + "; " if desc else "") + "IoU_c here is present-frame (t=0) estimation, as in "
+                    "Cam4DOcc; IoU_f pools +0.5 to +2.5 s.",
         })
     return rows
 

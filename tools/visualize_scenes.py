@@ -39,6 +39,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import torch
 
+from drift.utils.horizons import frame_label
+
 try:
     import matplotlib
     matplotlib.use("Agg")
@@ -326,7 +328,7 @@ def render_scene(
         _show_bev(ax_pr, pred_bev, cmap, vmin=0, vmax=max(num_classes, 3) - 1)
         _show_bev(ax_df, disagreement_map(gt_bev, pred_bev), disagree_cmap, vmin=0, vmax=3)
 
-        ax_gt.set_title(f"+{horizon_step_s * (t + 1):.1f}s", fontsize=7.5, color=INK, pad=3)
+        ax_gt.set_title(frame_label(t, horizon_step_s), fontsize=7.5, color=INK, pad=3)
         if t == 0:
             ax_gt.set_ylabel("ground truth", fontsize=8, color=INK)
             ax_pr.set_ylabel("DRIFT forecast", fontsize=8, color=INK)

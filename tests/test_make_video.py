@@ -197,7 +197,7 @@ class TestPaperFigure:
 
         assert len(fig.axes) == 18, "expected 3 rows x 6 horizons"
         titles = [ax.get_title() for ax in fig.axes if ax.get_title()]
-        assert "+0.5s" in titles and "+3.0s" in titles
+        assert "now" in titles and "+2.5s" in titles  # output frame 0 is the present keyframe
         assert fig.legends, "a paper figure without a legend cannot be read"
 
         out = tmp_path / "fig.pdf"
