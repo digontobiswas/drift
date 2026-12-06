@@ -44,6 +44,9 @@ class CrossModalFusion(nn.Module):
             Doracamom's camera-only residual ``f*sigmoid(g_c(f)) + C``.
         aux_heads: If ``True``, also predict a binary occupied/free auxiliary logit per
             voxel from the fused output.
+        gated: If ``False``, drop the sigmoid gates: the output is ``f + L + C`` (two-sided)
+            or ``f + C`` (one-sided), i.e. plain concatenation fusion with the same conv and
+            residuals. An ablation of what the gating contributes.
     """
 
     def __init__(
@@ -52,6 +55,7 @@ class CrossModalFusion(nn.Module):
         out_channels: Optional[int] = None,
         two_sided: bool = True,
         aux_heads: bool = True,
+        gated: bool = True,
     ) -> None:
         super().__init__()
         if channels < 1:
@@ -60,15 +64,17 @@ class CrossModalFusion(nn.Module):
         self.out_channels = out_channels if out_channels is not None else channels
         self.two_sided = two_sided
         self.aux_heads = aux_heads
+        self.gated = gated
 
         self.fuse_conv = nn.Sequential(
             nn.Conv3d(2 * channels, channels, 3, padding=1),
             _group_norm(channels),
             nn.ReLU(inplace=True),
         )
-        if two_sided:
-            self.gate_l = nn.Conv3d(channels, channels, 1)
-        self.gate_c = nn.Conv3d(channels, channels, 1)
+        if gated:
+            if two_sided:
+                self.gate_l = nn.Conv3d(channels, channels, 1)
+            self.gate_c = nn.Conv3d(channels, channels, 1)
 
         self.out_proj = (
             nn.Identity()
@@ -116,7 +122,9 @@ class CrossModalFusion(nn.Module):
         Cm = cam_vol.reshape(B * T, C, X, Y, Z)
 
         f = self.fuse_conv(torch.cat([L, Cm], dim=1))
-        if self.two_sided:
+        if not self.gated:
+            out = f + L + Cm if self.two_sided else f + Cm
+        elif self.two_sided:
             out = f * torch.sigmoid(self.gate_l(f)) + f * torch.sigmoid(self.gate_c(f)) + L + Cm
         else:
             out = f * torch.sigmoid(self.gate_c(f)) + Cm

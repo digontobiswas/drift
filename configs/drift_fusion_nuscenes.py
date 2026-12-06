@@ -26,6 +26,12 @@ __all__ = [
     "camera_only",
     "lidar_only",
     "fusion_sum",
+    "no_cmf",
+    "cmf_concat",
+    "cam4docc_gmo_seed1",
+    "cam4docc_gmo_seed2",
+    "no_uncertainty_seed1",
+    "no_uncertainty_seed2",
     "tiny",
 ]
 
@@ -180,6 +186,63 @@ def fusion_sum() -> DriftConfig:
     return _apply_env_paths(cfg)
 
 
+def no_cmf() -> DriftConfig:
+    """Ablation: no Cross-Modal Fusion stage. The fused volume is the CVQG query volume alone;
+    CMF and the adapters that only feed it are not built."""
+    cfg = cam4docc_gmo()
+    cfg.name = "no_cmf"
+    cfg.model.fusion.use_cmf = False
+    return _apply_env_paths(cfg)
+
+
+def cmf_concat() -> DriftConfig:
+    """Ablation: concatenation fusion. CMF keeps its conv over concat(L, C) and its residuals
+    but loses the sigmoid gates.
+
+    Concatenation is tested here, inside CMF, rather than as ``cvqg_fusion="concat"``: in the
+    CVQG that option is a single 1x1 conv over concat(L, C), which is the same function class
+    as the ``fusion_sum`` ablation (W_l L + W_c C + b), and that run's training collapsed. A
+    second run of the same linear fusion would mostly re-measure that collapse.
+    """
+    cfg = cam4docc_gmo()
+    cfg.name = "cmf_concat"
+    cfg.model.fusion.cmf_gated = False
+    return _apply_env_paths(cfg)
+
+
+def _reseeded(base: Callable[[], DriftConfig], seed: int) -> DriftConfig:
+    """``base`` with another training seed and its own run directory (name + ``_seed<k>``).
+
+    Only ``train.seed`` changes: weight initialisation, the epoch sample order and every
+    training-time random draw. Data, schedule and budget are identical, so the spread over
+    seeds measures training variance alone.
+    """
+    cfg = base()
+    cfg.name = f"{cfg.name}_seed{seed}"
+    cfg.train.seed = seed
+    return _apply_env_paths(cfg)
+
+
+def cam4docc_gmo_seed1() -> DriftConfig:
+    """Full model, training seed 1 (the main run is seed 0)."""
+    return _reseeded(cam4docc_gmo, 1)
+
+
+def cam4docc_gmo_seed2() -> DriftConfig:
+    """Full model, training seed 2."""
+    return _reseeded(cam4docc_gmo, 2)
+
+
+def no_uncertainty_seed1() -> DriftConfig:
+    """Model without the uncertainty head, training seed 1 (the ablation run is seed 0)."""
+    return _reseeded(no_uncertainty, 1)
+
+
+def no_uncertainty_seed2() -> DriftConfig:
+    """Model without the uncertainty head, training seed 2."""
+    return _reseeded(no_uncertainty, 2)
+
+
 def tiny() -> DriftConfig:
     """Tiny config for CI / smoke tests (spec §7): latent_size=(16,16,4), num_queries=8,
     B=1 (set by the caller's dataloader), T_p=2, T_o=3. Not one of the paper's named
@@ -230,6 +293,12 @@ _REGISTRY: Dict[str, Callable[[], DriftConfig]] = {
     "camera_only": camera_only,
     "lidar_only": lidar_only,
     "fusion_sum": fusion_sum,
+    "no_cmf": no_cmf,
+    "cmf_concat": cmf_concat,
+    "cam4docc_gmo_seed1": cam4docc_gmo_seed1,
+    "cam4docc_gmo_seed2": cam4docc_gmo_seed2,
+    "no_uncertainty_seed1": no_uncertainty_seed1,
+    "no_uncertainty_seed2": no_uncertainty_seed2,
     "tiny": tiny,
 }
 

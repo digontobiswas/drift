@@ -30,7 +30,8 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$PWD}"
 source slurm/env.sh
 
-CONFIGS=(cam4docc_gmo no_cmli no_instance_path no_uncertainty camera_only lidar_only fusion_sum)
+CONFIGS=(cam4docc_gmo no_cmli no_instance_path no_uncertainty camera_only lidar_only fusion_sum
+         no_cmf cmf_concat cam4docc_gmo_seed1 cam4docc_gmo_seed2 no_uncertainty_seed1 no_uncertainty_seed2)
 CONFIG="${CONFIGS[${SLURM_ARRAY_TASK_ID:-0}]}"
 CKPT="${CKPT:-$DRIFT_CKPT_DIR/$CONFIG/latest.pth}"
 

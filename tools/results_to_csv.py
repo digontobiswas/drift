@@ -63,6 +63,12 @@ ABLATIONS: List[tuple] = [
     ("camera_only", "camera only (no LiDAR encoder)"),
     ("lidar_only", "LiDAR only (no camera encoder)"),
     ("fusion_sum", "sum fusion (not gated)"),
+    ("no_cmf", "- Cross-Modal Fusion (CVQG queries only)"),
+    ("cmf_concat", "concatenation fusion (CMF without gates)"),
+    ("cam4docc_gmo_seed1", "Full model, training seed 1"),
+    ("cam4docc_gmo_seed2", "Full model, training seed 2"),
+    ("no_uncertainty_seed1", "- uncertainty head, training seed 1"),
+    ("no_uncertainty_seed2", "- uncertainty head, training seed 2"),
 ]
 
 # `configs.cam4docc_gmo` is 3-class: 0 = free, 1 = GSO (static), 2 = GMO (movable). Index 2 is

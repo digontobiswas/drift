@@ -95,6 +95,12 @@ class FusionConfig:
     cvqg_fusion: str = "gate"  # "sum" | "concat" | "gate"
     two_sided: bool = True
     aux_heads: bool = True
+    # Ablation switches for the Cross-Modal Fusion (CMF) stage. use_cmf=False drops CMF and
+    # its channel adapters entirely (the fused volume is the CVQG query volume alone);
+    # cmf_gated=False keeps CMF's conv over concat(L, C) and its residuals but removes the
+    # sigmoid gates -- plain concatenation fusion.
+    use_cmf: bool = True
+    cmf_gated: bool = True
 
 
 @dataclass

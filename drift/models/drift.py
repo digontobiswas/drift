@@ -289,11 +289,18 @@ class DRIFT(nn.Module):
             embed_dims=C, latent_size=cfg.latent_size, point_cloud_range=cfg.point_cloud_range,
             fusion=cfg.fusion.cvqg_fusion, lidar_channels=self.lidar_channels, cam_channels=self.cam_channels,
         )
-        self.lidar_adapter = nn.Conv3d(self.lidar_channels, C, kernel_size=1)
-        self.cam_adapter = nn.Conv3d(self.cam_channels, C, kernel_size=1)
-        self.cross_modal_fusion = CrossModalFusion(
-            channels=C, two_sided=cfg.fusion.two_sided, aux_heads=cfg.fusion.aux_heads,
-        )
+        # The "without CMF" ablation builds neither CMF nor the adapters that only feed it,
+        # so its parameter count and latency are honest rather than carrying dead weights.
+        self.lidar_adapter: Optional[nn.Module] = None
+        self.cam_adapter: Optional[nn.Module] = None
+        self.cross_modal_fusion: Optional[CrossModalFusion] = None
+        if cfg.fusion.use_cmf:
+            self.lidar_adapter = nn.Conv3d(self.lidar_channels, C, kernel_size=1)
+            self.cam_adapter = nn.Conv3d(self.cam_channels, C, kernel_size=1)
+            self.cross_modal_fusion = CrossModalFusion(
+                channels=C, two_sided=cfg.fusion.two_sided, aux_heads=cfg.fusion.aux_heads,
+                gated=cfg.fusion.cmf_gated,
+            )
 
         # -- 4. Observer ----------------------------------------------------------------
         self.observer = Observer(
@@ -505,12 +512,15 @@ class DRIFT(nn.Module):
         # channel widths; CrossModalFusion needs both at the same width, so we adapt.
         query_vol = self.cvqg(lidar_vol, cam_vol)  # (B,T_p,C,X,Y,Z)
 
-        lidar_flat = lidar_vol.reshape(B * T_p, self.lidar_channels, X, Y, Z)
-        cam_flat = cam_vol.reshape(B * T_p, self.cam_channels, X, Y, Z)
-        lidar_adapted = self._ckpt(self.lidar_adapter, lidar_flat).reshape(B, T_p, C, X, Y, Z)
-        cam_adapted = self._ckpt(self.cam_adapter, cam_flat).reshape(B, T_p, C, X, Y, Z)
-        fused_cmf, fusion_aux = self.cross_modal_fusion(lidar_adapted, cam_adapted)
-        fused = fused_cmf + query_vol  # (B,T_p,C,X,Y,Z)
+        if self.cross_modal_fusion is not None:
+            lidar_flat = lidar_vol.reshape(B * T_p, self.lidar_channels, X, Y, Z)
+            cam_flat = cam_vol.reshape(B * T_p, self.cam_channels, X, Y, Z)
+            lidar_adapted = self._ckpt(self.lidar_adapter, lidar_flat).reshape(B, T_p, C, X, Y, Z)
+            cam_adapted = self._ckpt(self.cam_adapter, cam_flat).reshape(B, T_p, C, X, Y, Z)
+            fused_cmf, fusion_aux = self.cross_modal_fusion(lidar_adapted, cam_adapted)
+            fused = fused_cmf + query_vol  # (B,T_p,C,X,Y,Z)
+        else:
+            fused, fusion_aux = query_vol, {}  # "without CMF": the CVQG query volume alone
 
         fused = cumulative_warp_to_present(
             fused, ego_motion, present_idx=T_p - 1, point_cloud_range=cfg.point_cloud_range,

@@ -50,7 +50,15 @@ CONFIGS=(
     camera_only         # 4  no LiDAR encoder
     lidar_only          # 5  no camera encoder
     fusion_sum          # 6  sum fusion instead of gated
+    no_cmf              # 7  - Cross-Modal Fusion stage (CVQG query volume alone)
+    cmf_concat          # 8  CMF without its gates (concatenation fusion)
+    cam4docc_gmo_seed1  # 9  full model, training seed 1  (seed study)
+    cam4docc_gmo_seed2  # 10 full model, training seed 2
+    no_uncertainty_seed1 # 11 no uncertainty head, seed 1 (seed study, if it becomes the main model)
+    no_uncertainty_seed2 # 12 no uncertainty head, seed 2
 )
+# Tasks 7-12 are not in the default --array=1-6; submit the ones wanted explicitly, e.g.
+#     sbatch --array=7,8,9,10 slurm/03_ablations.slurm
 TASK="${SLURM_ARRAY_TASK_ID:-0}"
 CONFIG="${CONFIGS[$TASK]}"
 
