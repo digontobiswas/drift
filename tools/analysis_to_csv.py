@@ -10,9 +10,11 @@ Writes into ``<results-dir>/csv``:
     analysis_label_crosstab.csv   full-resolution label vs its block's training label
     analysis_scoring.csv          Brier, NLL (overall and per GT class), class-wise ECE
     analysis_uncertainty.csv      AUROC / AUSE / AURG per uncertainty score and region
+    analysis_score_by_outcome.csv mean uncertainty score per prediction outcome
+    analysis_motion.csv           ADE / FDE per horizon, from motion_<config>.json (eval_motion.py)
 
-and into ``<results-dir>/figures`` (PNG + PDF): ``fig_per_frame_iou``, ``fig_resolution_test``
-and ``fig_sparsification``. Missing configs are skipped, so a partial set still produces output.
+and into ``<results-dir>/figures`` (PNG + PDF): ``fig_per_frame_iou``, ``fig_resolution_test``,
+``fig_sparsification`` and ``fig_motion_displacement``. Missing configs are skipped, so a partial set still produces output.
 """
 
 from __future__ import annotations
@@ -42,16 +44,16 @@ def class_names(data: Dict[str, Any]) -> List[str]:
     return list(GMO_CLASS_NAMES) if len(names) == 3 else list(names)
 
 
-def load_all(rdir: Path, configs: Sequence[str]) -> Dict[str, Dict[str, Any]]:
-    """Read every ``analysis_<config>.json`` that exists, in ``configs`` order."""
+def load_all(rdir: Path, configs: Sequence[str], prefix: str = "analysis") -> Dict[str, Dict[str, Any]]:
+    """Read every ``<prefix>_<config>.json`` that exists, in ``configs`` order."""
     found: Dict[str, Dict[str, Any]] = {}
     for name in configs:
-        path = rdir / f"analysis_{name}.json"
+        path = rdir / f"{prefix}_{name}.json"
         if path.exists():
             with open(path) as f:
                 found[name] = json.load(f)
-    for path in sorted(rdir.glob("analysis_*.json")):  # anything not in the known list
-        name = path.stem[len("analysis_"):]
+    for path in sorted(rdir.glob(f"{prefix}_*.json")):  # anything not in the known list
+        name = path.stem[len(prefix) + 1:]
         if name not in found:
             with open(path) as f:
                 found[name] = json.load(f)
@@ -147,6 +149,57 @@ def uncertainty_rows(all_data: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]
                              "error_rate": u["error_rate"], "auroc": u["auroc"],
                              "ause": u["ause"], "aurg": u["aurg"]})
     return rows
+
+
+def motion_rows(motion: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One row per config x object group x horizon, plus the pooled ADE / FDE on every row."""
+    rows = []
+    for cfg, d in motion.items():
+        m = d["motion"]
+        for group, g in m["groups"].items():
+            for i, h in enumerate(m["horizons_s"]):
+                rows.append({
+                    "config": cfg, "group": group, "horizon_s": h,
+                    "n_objects_full_track": g["n_objects_full_track"],
+                    "displacement_error_m": g["displacement_error_per_horizon"][i],
+                    "displacement_error_zero_motion_m": g["displacement_error_per_horizon_zero_motion"][i],
+                    "step_error_m": g["step_error_per_step"][i],
+                    "ade_m": g["ade"], "fde_m": g["fde"],
+                    "ade_zero_motion_m": g["ade_zero_motion"], "fde_zero_motion_m": g["fde_zero_motion"],
+                    "step_error_pooled_m": g["step_error"], "n_object_steps": g["n_object_steps"],
+                })
+    return rows
+
+
+def make_motion_figure(motion: Dict[str, Dict[str, Any]], out_dir: Path) -> List[Path]:
+    """Displacement error against horizon for moving objects, every config plus zero motion."""
+    from tools import plot_results as pr
+
+    pr._style()
+    plt = pr.plt
+    order = [c for c in pr.CONFIG_ORDER if c in motion] + [c for c in motion if c not in pr.CONFIG_ORDER]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9), sharey=False)
+    for ax, group in zip(axes, ("moving", "static")):
+        zero_drawn = False
+        for cfg in order:
+            m = motion[cfg]["motion"]
+            g = m["groups"][group]
+            if not g["n_objects_full_track"]:
+                continue
+            ax.plot(m["horizons_s"], g["displacement_error_per_horizon"], marker="o", ms=3, lw=1.4,
+                    color=pr._colour_for(cfg), label=pr._label_for(cfg))
+            if not zero_drawn:
+                ax.plot(m["horizons_s"], g["displacement_error_per_horizon_zero_motion"], ls="--",
+                        color=pr.INK_MUTED, lw=1.0, label="zero motion")
+                zero_drawn = True
+        ax.set_title(f"{group} objects: displacement error")
+        ax.set_xlabel("forecast horizon (s)")
+        ax.set_ylabel("error (m)")
+        ax.grid(True, axis="y")
+    axes[0].legend(fontsize=7)
+    paths = pr._save(fig, out_dir, "fig_motion_displacement")
+    plt.close(fig)
+    return paths
 
 
 def write_csv(path: Path, rows: List[Dict[str, Any]]) -> None:
@@ -255,10 +308,19 @@ def main(argv: Optional[list] = None) -> int:
     from tools.plot_results import CONFIG_ORDER
 
     all_data = load_all(rdir, CONFIG_ORDER)
-    if not all_data:
-        print(f"[analysis-csv] no analysis_*.json in {rdir}", file=sys.stderr)
+    motion = load_all(rdir, CONFIG_ORDER, prefix="motion")
+    if not all_data and not motion:
+        print(f"[analysis-csv] no analysis_*.json or motion_*.json in {rdir}", file=sys.stderr)
         return 1
     out = Path(args.out_dir) if args.out_dir else rdir / "csv"
+    fig_dir = Path(args.fig_dir) if args.fig_dir else rdir / "figures"
+    if motion:
+        write_csv(out / "analysis_motion.csv", motion_rows(motion))
+        print(f"[analysis-csv] motion configs: {', '.join(motion)} -> analysis_motion.csv")
+        if not args.no_figures:
+            make_motion_figure(motion, fig_dir)
+    if not all_data:
+        return 0
     tables = {
         "analysis_per_frame_iou.csv": per_frame_rows(all_data),
         "analysis_resolution.csv": resolution_rows(all_data),
@@ -272,7 +334,7 @@ def main(argv: Optional[list] = None) -> int:
     print(f"[analysis-csv] configs: {', '.join(all_data)}")
     print(f"[analysis-csv] wrote {len(tables)} CSVs to {out}")
     if not args.no_figures:
-        figs = make_figures(all_data, Path(args.fig_dir) if args.fig_dir else rdir / "figures")
+        figs = make_figures(all_data, fig_dir)
         print(f"[analysis-csv] wrote {len(figs)} figure files")
     return 0
 
