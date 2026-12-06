@@ -14,7 +14,10 @@ explain them, without any further training:
    ``latent_train`` -- latent argmax against the training target
    (``downsample_target``), i.e. the task the model was optimised for;
    ``latent_any`` -- latent argmax against a target where a block is occupied if any of its
-   voxels is (``pool_any_occupied``).
+   voxels is (``pool_any_occupied``);
+   ``oracle_full`` -- no model at all: the training target itself (a *perfect* latent
+   prediction, ignore blocks set to free) upsampled and scored like ``full``. This is the
+   ceiling the full-resolution protocol allows any model that predicts on this latent grid.
    A full cross-tabulation of full-resolution labels against their block's training label is
    also recorded, to see where GSO voxels go when the target is built.
 3. **Proper scoring rules.** Brier score, NLL (overall and per ground-truth class) and
@@ -77,7 +80,8 @@ def _load_eval_tool():
 
 _EVAL = _load_eval_tool()
 
-RESOLUTIONS = ("full", "latent_train", "latent_any")
+RESOLUTIONS = ("full", "latent_train", "latent_any", "oracle_full")
+OUTCOMES = ("correct_free", "correct_occupied", "false_positive", "false_negative", "wrong_class")
 SCORES = ("log_var", "entropy", "one_minus_maxprob")
 REGIONS = ("all", "occupied")
 _LOG_VAR_RANGE = (-10.0, 10.0)  # the clamp drift.losses.uncertainty applies in training
@@ -133,6 +137,9 @@ class AnalysisAccumulator:
         self.unc = {s: {g: ErrorDetectionHistogram(*ranges[s], num_bins=score_bins) for g in REGIONS}
                     for s in SCORES}
         self.has_log_var = False
+        # Mean of each score per prediction outcome, to see *which* mistakes a score flags.
+        self.outcome_sum = {s: torch.zeros(len(OUTCOMES), dtype=torch.float64) for s in SCORES}
+        self.outcome_count = torch.zeros(len(OUTCOMES), dtype=torch.float64)
 
     @torch.no_grad()
     def update(self, occ_logits: Tensor, gt_occ: Tensor, log_var: Optional[Tensor]) -> None:
@@ -165,6 +172,12 @@ class AnalysisAccumulator:
             pred_lat = logits_t.argmax(dim=1)
             self._add("latent_train", t, fast_hist(pred_lat, target_train[:, t], C))
             self._add("latent_any", t, fast_hist(pred_lat, target_any[:, t], C))
+            oracle = target_train[:, t].clone()
+            oracle[oracle >= C] = 0
+            oracle_logits = F.one_hot(oracle, C).permute(0, 4, 1, 2, 3).float()
+            oracle_up = F.interpolate(oracle_logits, size=self.occ_size, mode="trilinear", align_corners=False)
+            self._add("oracle_full", t, fast_hist(oracle_up.argmax(dim=1), gt_t, C))
+            del oracle_logits, oracle_up
             self.crosstab += block_label_crosstab(gt_t, target_train[:, t], self.ratio, C).cpu()
 
             # 4: error detection at latent resolution, against the training target.
@@ -184,6 +197,19 @@ class AnalysisAccumulator:
             for name, score in scores.items():
                 self.unc[name]["all"].update(score[valid], error[valid])
                 self.unc[name]["occupied"].update(score[occupied], error[occupied])
+
+            outcome = torch.full_like(tgt, -1)
+            outcome[valid & ~error & (tgt == 0)] = 0
+            outcome[valid & ~error & (tgt != 0)] = 1
+            outcome[valid & (tgt == 0) & (pred_lat != 0)] = 2
+            outcome[valid & (tgt != 0) & (pred_lat == 0)] = 3
+            outcome[valid & error & (tgt != 0) & (pred_lat != 0)] = 4
+            keep = outcome >= 0
+            o = outcome[keep]
+            self.outcome_count += torch.bincount(o, minlength=len(OUTCOMES)).double().cpu()
+            for name, score in scores.items():
+                self.outcome_sum[name] += torch.bincount(o, weights=score[keep].double(),
+                                                         minlength=len(OUTCOMES)).cpu()
 
     def _add(self, resolution: str, t: int, hist: Tensor) -> None:
         self.hists[resolution][t] += hist.cpu()
@@ -209,6 +235,13 @@ class AnalysisAccumulator:
             "counts": self.crosstab.tolist(),
         }
         out["scoring"] = self.scoring.compute()
+        cnt = self.outcome_count
+        out["score_mean_by_outcome"] = {
+            "outcomes": list(OUTCOMES),
+            "count": [int(v) for v in cnt.tolist()],
+            **{s: [float(self.outcome_sum[s][i] / cnt[i]) if cnt[i] > 0 else None for i in range(len(OUTCOMES))]
+               for s in SCORES if s != "log_var" or self.has_log_var},
+        }
         out["uncertainty"] = {
             s: {g: self.unc[s][g].compute() for g in REGIONS}
             for s in SCORES if s != "log_var" or self.has_log_var
@@ -292,6 +325,8 @@ def format_report(r: Dict[str, Any]) -> str:
         lines.append(f"{'+%.1fs' % h:<10}" + "".join(f"{v:>12.4f}" for v in row[1:]) + f"{full['per_frame_miou'][t]:>12.4f}")
     lines += ["", "Resolution test (present frame / future pooled, per occupied class)"]
     for res in RESOLUTIONS:
+        if res not in r["iou"]:
+            continue
         d = r["iou"][res]
         pres = " ".join(f"{n}={v:.4f}" for n, v in zip(names[1:], d["present_per_class"][1:]))
         fut = " ".join(f"{n}={v:.4f}" for n, v in zip(names[1:], d["future_pooled_per_class"][1:]))
@@ -309,6 +344,13 @@ def format_report(r: Dict[str, Any]) -> str:
                 auroc = "n/a" if d["auroc"] is None else f"{d['auroc']:.4f}"
                 lines.append(f"  {score:<18}{region:<10} AUROC={auroc}  AUSE={d['ause']:.5f}  "
                              f"AURG={d['aurg']:.5f}  err={d['error_rate']:.4f}")
+    som = r.get("score_mean_by_outcome")
+    if som:
+        lines += ["", "Mean score by outcome (latent): " + ", ".join(
+            f"{o}(n={n})" for o, n in zip(som["outcomes"], som["count"]))]
+        for s in SCORES:
+            if s in som:
+                lines.append(f"  {s:<18}" + "  ".join("n/a" if v is None else f"{v:.4f}" for v in som[s]))
     lines.append("=" * W)
     return "\n".join(lines)
 
