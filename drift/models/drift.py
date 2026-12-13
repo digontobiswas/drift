@@ -385,6 +385,14 @@ class DRIFT(nn.Module):
                     module.grad_checkpoint = True
                     module.grad_checkpoint_reentrant = self.grad_checkpoint_reentrant
 
+        # fp32 decoder up-stages in every E4A (observer and refiner); see
+        # EfficientAggregation4D.fp32_up_stage. Off by default, so every run trained before
+        # this switch existed is unaffected.
+        if getattr(cfg, "e4a_fp32_up_stage", False):
+            for module in self.modules():
+                if hasattr(module, "fp32_up_stage"):
+                    module.fp32_up_stage = True
+
         # Every conv that feeds straight into a GroupNorm is scale-invariant, so its weights
         # drift upward unchecked and its raw fp16 output eventually overflows -- the cause of
         # the NaN that stopped both full training runs around epoch 6 (the CMLI LiDAR

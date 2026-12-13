@@ -28,7 +28,7 @@ import torch.utils.checkpoint  # explicit: `import torch` alone need not bind th
 from torch import Tensor, nn
 
 from drift.models.taf import TriplingAttentionFusion
-from drift.utils.precision import NormFedConv3d
+from drift.utils.precision import NormFedConv3d, full_precision
 
 
 def _auto_num_heads(channels: int, max_heads: int = 8) -> int:
@@ -156,6 +156,14 @@ class EfficientAggregation4D(nn.Module):
         # forward.
         self.grad_checkpoint = False
         self.grad_checkpoint_reentrant = False
+        # Set by DRIFT.__init__ from ModelConfig.e4a_fp32_up_stage. When True, each decoder
+        # level's reduce -> concat -> fuse runs in fp32 under autocast. Same parameters, same
+        # function; only the arithmetic precision of those three ops changes. Needed where the
+        # fused latent is not normalised upstream (the "without CMF" ablation): there the 1x1
+        # `up_reduce` conv overflowed fp16 (finite input ~8e3, output Inf) after ~38k steps.
+        # The fuse ends in GroupNorm, so its output is O(1) and is cast back to the input
+        # dtype safely before the attention plugin.
+        self.fp32_up_stage = False
 
     def _ckpt(self, fn: Any, *args: Any) -> Any:
         """Gradient-checkpoint ``fn(*args)`` when enabled. Mirrors ``DRIFT._ckpt``."""
@@ -178,9 +186,17 @@ class EfficientAggregation4D(nn.Module):
         tensor in it, the post-``cat`` fusion input -- can be checkpointed as a unit.
         """
         x = F.interpolate(x, size=target_size, mode="trilinear", align_corners=False)
-        x = self.up_reduce[i](x)
-        x = torch.cat([x, skip], dim=1)
-        x = self.up_fuse[i](x)
+        if self.fp32_up_stage:
+            out_dtype = x.dtype
+            with full_precision(x.device.type):
+                x = self.up_reduce[i](x.float())
+                x = torch.cat([x, skip.float()], dim=1)
+                x = self.up_fuse[i](x)
+            x = x.to(out_dtype)
+        else:
+            x = self.up_reduce[i](x)
+            x = torch.cat([x, skip], dim=1)
+            x = self.up_fuse[i](x)
 
         c_cur = x.shape[1]
         x_5d = x.reshape(b, t, c_cur, *target_size)

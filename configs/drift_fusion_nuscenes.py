@@ -192,6 +192,10 @@ def no_cmf() -> DriftConfig:
     cfg = cam4docc_gmo()
     cfg.name = "no_cmf"
     cfg.model.fusion.use_cmf = False
+    # Without CMF's normalised fusion the latent grows until E4A's decoder overflows fp16
+    # (first run: refiner.e4a.up_reduce.1, ~38k steps). Doing those ops in fp32 keeps the
+    # model and its arithmetic the same and only removes the overflow.
+    cfg.model.e4a_fp32_up_stage = True
     return _apply_env_paths(cfg)
 
 

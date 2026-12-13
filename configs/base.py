@@ -225,6 +225,9 @@ class ModelConfig:
     # leave off on a larger card. Safe here because every norm in the model is
     # GroupNorm, which keeps no running statistics for the second forward to corrupt.
     grad_checkpoint: bool = False
+    # Run E4A's decoder reduce/concat/fuse in fp32 under autocast (numerics only; see
+    # drift.models.e4a.EfficientAggregation4D.fp32_up_stage). Used by the no_cmf ablation.
+    e4a_fp32_up_stage: bool = False
     # Which `torch.utils.checkpoint` implementation runs when the flag above is on.
     #
     # MUST stay False for this model. Reentrant checkpointing only propagates gradients
