@@ -315,10 +315,16 @@ def main(argv: Optional[list] = None) -> int:
     args = p.parse_args(argv)
 
     rdir = Path(args.results_dir)
-    from tools.plot_results import CONFIG_ORDER
+    from tools.plot_results import ALL_CONFIGS, is_seed_run
 
-    all_data = load_all(rdir, CONFIG_ORDER)
-    motion = load_all(rdir, CONFIG_ORDER, prefix="motion")
+    # CSVs carry every run, seed re-runs included (tools/plot_extra.py summarises those);
+    # the figures here compare components, so they leave the seed re-runs out.
+    all_data = load_all(rdir, ALL_CONFIGS)
+    motion = load_all(rdir, ALL_CONFIGS, prefix="motion")
+
+    def no_seeds(d: Dict[str, Any]) -> Dict[str, Any]:
+        return {k: v for k, v in d.items() if not is_seed_run(k)}
+
     if not all_data and not motion:
         print(f"[analysis-csv] no analysis_*.json or motion_*.json in {rdir}", file=sys.stderr)
         return 1
@@ -328,7 +334,7 @@ def main(argv: Optional[list] = None) -> int:
         write_csv(out / "analysis_motion.csv", motion_rows(motion))
         print(f"[analysis-csv] motion configs: {', '.join(motion)} -> analysis_motion.csv")
         if not args.no_figures:
-            make_motion_figure(motion, fig_dir)
+            make_motion_figure(no_seeds(motion), fig_dir)
     if not all_data:
         return 0
     tables = {
@@ -344,7 +350,7 @@ def main(argv: Optional[list] = None) -> int:
     print(f"[analysis-csv] configs: {', '.join(all_data)}")
     print(f"[analysis-csv] wrote {len(tables)} CSVs to {out}")
     if not args.no_figures:
-        figs = make_figures(all_data, fig_dir)
+        figs = make_figures(no_seeds(all_data), fig_dir)
         print(f"[analysis-csv] wrote {len(figs)} figure files")
     return 0
 

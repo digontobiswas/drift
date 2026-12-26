@@ -191,6 +191,28 @@ Runs the model under `clean` / `lidar_only` / `camera_only` / `moderate_dropout`
 percent retained vs. the both-present baseline. This is the direct measurement of what CMLI
 buys: graceful degradation instead of a cliff.
 
+### Qualitative panels, videos and extra figures
+
+```bash
+# Layout check on CPU, no weights
+python tools/render_panels.py --configs tiny --reference tiny --random-init \
+    --dataset synthetic --device cpu --out-dir /tmp/panels --pool-stride 1
+
+# On the cluster: per-model still panels (task 0) and drive videos/GIFs (task 1)
+sbatch slurm/09_visuals.slurm
+
+# Fusion-design, seed-spread, ADE/FDE and bootstrap figures from the CSVs
+python tools/plot_extra.py --results-dir $DRIFT_RESULTS_DIR
+```
+
+`tools/render_panels.py` writes every panel (camera views, LiDAR, ground truth, forecast,
+disagreement, 3D voxel render, entropy, uncertainty-head log-variance, object trajectories) as
+its own text-free PNG, for several models over the same scenes, with identical pixel geometry,
+so comparison figures can be laid out by hand. `tools/render_drive_videos.py` does the same for
+whole drives as MP4 + GIF, plus a labelled composite per model. Shared drawing code lives in
+`drift/vis/` (no 3D library or OpenGL needed). Each output folder has a README explaining the
+files.
+
 ## 4. Configs and ablation presets
 
 Plain Python dataclasses, `configs/base.py` + `configs/drift_fusion_nuscenes.py`, no `mmcv`

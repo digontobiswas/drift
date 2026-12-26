@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
@@ -56,7 +57,8 @@ except ImportError:  # pragma: no cover - exercised only on an env without matpl
 from tools.published_baselines import COMPARISON_CAVEAT  # noqa: E402
 
 # Fixed categorical order. Index 0 is always the full model, so it is always the same blue.
-PALETTE = ["#0072B2", "#D55E00", "#009E73", "#E69F00", "#7B3294", "#56B4E9", "#A6761D"]
+PALETTE = ["#0072B2", "#D55E00", "#009E73", "#E69F00", "#7B3294", "#56B4E9", "#A6761D",
+           "#CC79A7", "#4D4D4D"]
 
 # Text and furniture never wear a series colour.
 INK = "#1a1a1a"
@@ -65,12 +67,28 @@ GRID = "#e4e4e4"
 
 CONFIG_ORDER = [
     "cam4docc_gmo", "no_cmli", "no_instance_path", "no_uncertainty",
-    "camera_only", "lidar_only", "fusion_sum",
+    "camera_only", "lidar_only", "fusion_sum", "no_cmf", "cmf_concat",
 ]
+# Re-runs of a preset with another training seed. They measure run-to-run spread, not a
+# component, so the ablation figures leave them out and tools/plot_extra.py draws them.
+SEED_CONFIGS = [
+    "cam4docc_gmo_seed1", "cam4docc_gmo_seed2", "no_uncertainty_seed1", "no_uncertainty_seed2",
+]
+ALL_CONFIGS = CONFIG_ORDER + SEED_CONFIGS
+
+
+def is_seed_run(config: str) -> bool:
+    """True for a ``<preset>_seed<N>`` re-run."""
+    return re.search(r"_seed\d+$", config) is not None
+
+
+def seed_base(config: str) -> str:
+    """``no_uncertainty_seed2`` -> ``no_uncertainty``; other names unchanged."""
+    return re.sub(r"_seed\d+$", "", config)
 SHORT_LABEL = {
     "cam4docc_gmo": "full", "no_cmli": "-CMLI", "no_instance_path": "-instance",
     "no_uncertainty": "-uncert.", "camera_only": "cam only", "lidar_only": "LiDAR only",
-    "fusion_sum": "sum fusion",
+    "fusion_sum": "sum fusion", "no_cmf": "-CMF", "cmf_concat": "concat CMF",
 }
 # Sensor-availability scenarios, ordered worst-to-best along the degradation axis.
 SCENARIO_ORDER = ["clean", "moderate_dropout", "severe_dropout", "lidar_only", "camera_only"]
@@ -126,7 +144,7 @@ def _label_for(config: str) -> str:
 
 def _ordered(rows: Sequence[Dict[str, str]], key: str = "config") -> List[str]:
     """Distinct values of `key`, in CONFIG_ORDER first, then anything unexpected."""
-    seen = list(dict.fromkeys(r[key] for r in rows))
+    seen = [c for c in dict.fromkeys(r[key] for r in rows) if not is_seed_run(c)]
     known = [c for c in CONFIG_ORDER if c in seen]
     return known + [c for c in seen if c not in CONFIG_ORDER]
 
