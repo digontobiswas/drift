@@ -1,0 +1,56 @@
+{
+  "classes": {
+    "free": [
+      247,
+      247,
+      245
+    ],
+    "static (GSO)": [
+      153,
+      184,
+      209
+    ],
+    "movable (GMO)": [
+      214,
+      79,
+      0
+    ]
+  },
+  "errors": {
+    "correct": [
+      247,
+      247,
+      245
+    ],
+    "missed (GT only)": [
+      0,
+      115,
+      178
+    ],
+    "spurious (forecast only)": [
+      122,
+      51,
+      148
+    ],
+    "wrong class": [
+      230,
+      158,
+      0
+    ]
+  },
+  "ego": [
+    26,
+    26,
+    26
+  ],
+  "trajectory_ground_truth": [
+    26,
+    26,
+    26
+  ],
+  "trajectory_forecast": [
+    214,
+    79,
+    0
+  ]
+}

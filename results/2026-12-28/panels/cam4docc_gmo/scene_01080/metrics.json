@@ -1,0 +1,37 @@
+{
+  "config": "cam4docc_gmo",
+  "checkpoint": "epoch 12, step 270360",
+  "frames": [
+    "now",
+    "+0.5s",
+    "+1.0s",
+    "+1.5s",
+    "+2.0s",
+    "+2.5s"
+  ],
+  "iou_movable": [
+    0.0081,
+    0.0086,
+    0.013,
+    0.0,
+    0.006,
+    0.0
+  ],
+  "iou_static": [
+    0.0409,
+    0.0344,
+    0.0331,
+    0.0316,
+    0.0337,
+    0.0353
+  ],
+  "moving_objects": 0,
+  "ade_moving_m": null,
+  "fde_moving_m": null,
+  "entropy_max_over_scene": 1.0037035942077637,
+  "logvar_range_over_scene": [
+    -72.48017120361328,
+    4.103700637817383
+  ],
+  "note": "IoU here is one sample's; the paper's IoU pools all val samples."
+}

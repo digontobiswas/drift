@@ -1,0 +1,37 @@
+{
+  "config": "lidar_only",
+  "checkpoint": "epoch 12, step 270360",
+  "frames": [
+    "now",
+    "+0.5s",
+    "+1.0s",
+    "+1.5s",
+    "+2.0s",
+    "+2.5s"
+  ],
+  "iou_movable": [
+    0.4046,
+    0.3825,
+    0.3827,
+    0.3723,
+    0.358,
+    0.3479
+  ],
+  "iou_static": [
+    0.0544,
+    0.049,
+    0.0501,
+    0.0503,
+    0.05,
+    0.0506
+  ],
+  "moving_objects": 6,
+  "ade_moving_m": 1.7919661259881667,
+  "fde_moving_m": 3.3625876575526163,
+  "entropy_max_over_scene": 1.0912508964538574,
+  "logvar_range_over_scene": [
+    -44.03096389770508,
+    4.983054161071777
+  ],
+  "note": "IoU here is one sample's; the paper's IoU pools all val samples."
+}

@@ -1,0 +1,3 @@
+method,kind,params_m,gpu_memory_gb,gflops,fps,source,note
+Cam4DOcc (OCFNet),published,370.0,57.0,6434.0,1.7,"OccProphet (arXiv:2502.15180), model-complexity table","Measured on the OccProphet authors' hardware, not on this cluster."
+OccProphet,published,82.0,24.0,1985.0,4.5,"OccProphet (arXiv:2502.15180), model-complexity table","Measured on the OccProphet authors' hardware, not on this cluster."

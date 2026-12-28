@@ -1,0 +1,3 @@
+config,device,hardware,batch_size,T_p,T_o,latency_mean_ms,latency_std_ms,latency_p95_ms,peak_memory_mb,peak_memory_gb,memory_method,params_total_m,params_trainable_m,gflops,flops_backend
+cam4docc_gmo,cuda,"platform=Linux-3.10.0-957.el7.x86_64-x86_64-with-glibc2.17, python=3.10.13, torch=2.5.1+cu121, gpu=Tesla V100-PCIE-16GB (sm_70)",1,3,6,683.7049986468628,1.0454377099475978,685.3270870633423,5202.947072,5.081003,torch.cuda.max_memory_allocated,42.192406,42.192406,,
+no_cmli,cuda,"platform=Linux-3.10.0-957.el7.x86_64-x86_64-with-glibc2.17, python=3.10.13, torch=2.5.1+cu121, gpu=Tesla V100-PCIE-16GB (sm_70)",1,3,6,576.1809839867055,0.7522198246922914,577.6607010047883,4693.27872,4.58328,torch.cuda.max_memory_allocated,41.08559,41.08559,,

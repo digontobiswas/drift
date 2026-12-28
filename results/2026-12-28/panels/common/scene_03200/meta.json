@@ -1,0 +1,20 @@
+{
+  "index": 3200,
+  "why": [
+    "diverse"
+  ],
+  "frames": [
+    "now",
+    "+0.5s",
+    "+1.0s",
+    "+1.5s",
+    "+2.0s",
+    "+2.5s"
+  ],
+  "lidar_path": "/scratch/scratch26/biswabandhurj/nuscenes-trainval/samples/LIDAR_TOP/n008-2018-08-30-10-33-52-0400__LIDAR_TOP__1535639640701915.pcd.bin",
+  "gt_voxels": {
+    "static": 50239,
+    "movable": 242298
+  },
+  "moving_tracks": 9
+}

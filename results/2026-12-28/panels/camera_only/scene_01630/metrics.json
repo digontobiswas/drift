@@ -1,0 +1,37 @@
+{
+  "config": "camera_only",
+  "checkpoint": "epoch 12, step 270360",
+  "frames": [
+    "now",
+    "+0.5s",
+    "+1.0s",
+    "+1.5s",
+    "+2.0s",
+    "+2.5s"
+  ],
+  "iou_movable": [
+    0.2829,
+    0.2865,
+    0.2849,
+    0.2886,
+    0.2892,
+    0.2904
+  ],
+  "iou_static": [
+    0.0348,
+    0.0353,
+    0.0353,
+    0.035,
+    0.0349,
+    0.0344
+  ],
+  "moving_objects": 4,
+  "ade_moving_m": 1.6878358747822086,
+  "fde_moving_m": 3.2856170883930034,
+  "entropy_max_over_scene": 0.8684409856796265,
+  "logvar_range_over_scene": [
+    -38.79728698730469,
+    3.6885361671447754
+  ],
+  "note": "IoU here is one sample's; the paper's IoU pools all val samples."
+}

@@ -1,0 +1,119 @@
+{
+  "reference": "cam4docc_gmo",
+  "reference_checkpoint": "epoch 12, step 270360",
+  "pool_stride": 10,
+  "pool_size": 482,
+  "eligible": 454,
+  "min_gmo_voxels": 3000,
+  "median_gmo_iou": 0.29972541580997264,
+  "scenes": [
+    {
+      "index": 0,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.2982321212018583,
+      "gso_iou": 0.03531991338990839,
+      "gt_gmo_voxels_t0": 27535
+    },
+    {
+      "index": 690,
+      "why": [
+        "median"
+      ],
+      "gmo_iou": 0.29972541580997264,
+      "gso_iou": 0.03490098591617023,
+      "gt_gmo_voxels_t0": 57524
+    },
+    {
+      "index": 810,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.38839137954541164,
+      "gso_iou": 0.054432439616438566,
+      "gt_gmo_voxels_t0": 31400
+    },
+    {
+      "index": 1080,
+      "why": [
+        "worst"
+      ],
+      "gmo_iou": 0.005945017707437178,
+      "gso_iou": 0.03482826831735685,
+      "gt_gmo_voxels_t0": 12636
+    },
+    {
+      "index": 1610,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.3351163299859834,
+      "gso_iou": 0.039721690541674196,
+      "gt_gmo_voxels_t0": 81185
+    },
+    {
+      "index": 1630,
+      "why": [
+        "best"
+      ],
+      "gmo_iou": 0.5656967672061805,
+      "gso_iou": 0.05519471484963185,
+      "gt_gmo_voxels_t0": 59002
+    },
+    {
+      "index": 2110,
+      "why": [
+        "best"
+      ],
+      "gmo_iou": 0.5646997859822751,
+      "gso_iou": 0.055065250067484334,
+      "gt_gmo_voxels_t0": 61284
+    },
+    {
+      "index": 2400,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.26125640328352545,
+      "gso_iou": 0.0374361225545278,
+      "gt_gmo_voxels_t0": 84927
+    },
+    {
+      "index": 2750,
+      "why": [
+        "median"
+      ],
+      "gmo_iou": 0.29969815316739956,
+      "gso_iou": 0.053180964896421816,
+      "gt_gmo_voxels_t0": 6064
+    },
+    {
+      "index": 3200,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.3354505095195428,
+      "gso_iou": 0.03953880868475134,
+      "gt_gmo_voxels_t0": 36225
+    },
+    {
+      "index": 4020,
+      "why": [
+        "diverse"
+      ],
+      "gmo_iou": 0.5640533098685009,
+      "gso_iou": 0.04916512282800323,
+      "gt_gmo_voxels_t0": 21804
+    },
+    {
+      "index": 4170,
+      "why": [
+        "worst"
+      ],
+      "gmo_iou": 0.005501724596067958,
+      "gso_iou": 0.04937017480327688,
+      "gt_gmo_voxels_t0": 6598
+    }
+  ]
+}
