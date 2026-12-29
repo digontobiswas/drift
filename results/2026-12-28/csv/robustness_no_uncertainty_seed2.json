@@ -1,0 +1,77 @@
+{
+  "config": "no_uncertainty_seed2",
+  "checkpoint": "/scratch/scratch26/biswabandhurj/drift_runs/no_uncertainty_seed2/latest.pth (epoch=12, step=270360, trained_config=no_uncertainty_seed2)",
+  "device": "cuda",
+  "table": {
+    "clean": {
+      "lidar_dropout": 0.0,
+      "cam_dropout": 0.0,
+      "IoU_c": 0.21505407989025116,
+      "IoU_f": 0.17959515750408173,
+      "per_horizon_IoU": [
+        0.1998346447944641,
+        0.19429373741149902,
+        0.18892113864421844,
+        0.18397708237171173,
+        0.17959515750408173
+      ],
+      "IoU_f_degradation_pct": 0.0
+    },
+    "lidar_only": {
+      "lidar_dropout": 0.0,
+      "cam_dropout": 1.0,
+      "IoU_c": 0.06311389058828354,
+      "IoU_f": 0.0441286563873291,
+      "per_horizon_IoU": [
+        0.05269618332386017,
+        0.04981409013271332,
+        0.04747503250837326,
+        0.04560058191418648,
+        0.0441286563873291
+      ],
+      "IoU_f_degradation_pct": 75.42881612143347
+    },
+    "camera_only": {
+      "lidar_dropout": 1.0,
+      "cam_dropout": 0.0,
+      "IoU_c": 0.09414215385913849,
+      "IoU_f": 0.08641307055950165,
+      "per_horizon_IoU": [
+        0.0949229970574379,
+        0.0931055098772049,
+        0.09076079726219177,
+        0.08838511258363724,
+        0.08641307055950165
+      ],
+      "IoU_f_degradation_pct": 51.884520852107215
+    },
+    "moderate_dropout": {
+      "lidar_dropout": 0.3,
+      "cam_dropout": 0.3,
+      "IoU_c": 0.19208890199661255,
+      "IoU_f": 0.1513918936252594,
+      "per_horizon_IoU": [
+        0.17481781542301178,
+        0.16775907576084137,
+        0.16154401004314423,
+        0.15608462691307068,
+        0.1513918936252594
+      ],
+      "IoU_f_degradation_pct": 15.703799740915253
+    },
+    "severe_dropout": {
+      "lidar_dropout": 0.7,
+      "cam_dropout": 0.7,
+      "IoU_c": 0.11079961806535721,
+      "IoU_f": 0.08327388763427734,
+      "per_horizon_IoU": [
+        0.09960567206144333,
+        0.09412676095962524,
+        0.08963648974895477,
+        0.08612184226512909,
+        0.08327388763427734
+      ],
+      "IoU_f_degradation_pct": 53.63244266071887
+    }
+  }
+}

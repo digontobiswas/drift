@@ -1,0 +1,6 @@
+scenario,n_seeds,IoU_f_mean_pct,IoU_f_std_pct,kept_mean_pct,kept_std_pct
+clean,3,18.0351,0.1522,100.0000,0.0000
+moderate_dropout,3,14.8643,0.3522,82.4330,2.6137
+severe_dropout,3,7.0838,1.3738,39.3178,7.8859
+camera_only,3,7.9687,0.6726,44.2037,4.0294
+lidar_only,3,4.0640,0.3910,22.5456,2.3323
